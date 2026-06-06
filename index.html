@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>쇼핑 리스트</title>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <style>
         * {
             margin: 0;
@@ -214,8 +214,16 @@
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im94a2xhdWFucXlnemNzYWZ1anB5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA2ODI1MDAsImV4cCI6MjA5NjI1ODUwMH0.0RaVvR2DTG5UTWKkzZPQUzNx7oEmBbQxi7z3bSC5Wpc';
         const STORAGE_KEY = 'shopping-list-items';
 
-        const { createClient } = window.supabase;
-        const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+        let supabaseClient;
+
+        async function initSupabase() {
+            if (!window.supabase) {
+                console.error('Supabase library not loaded');
+                return null;
+            }
+            supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+            return supabaseClient;
+        }
 
         const itemInput = document.getElementById('itemInput');
         const listContainer = document.getElementById('listContainer');
@@ -224,7 +232,7 @@
 
         async function loadItems() {
             try {
-                const { data, error } = await supabase
+                const { data, error } = await supabaseClient
                     .from('shopping_items')
                     .select('*')
                     .order('created_at', { ascending: true });
@@ -243,7 +251,7 @@
                 try {
                     const localItems = JSON.parse(stored);
                     if (localItems.length > 0) {
-                        const { error } = await supabase
+                        const { error } = await supabaseClient
                             .from('shopping_items')
                             .insert(localItems.map(item => ({
                                 text: item.text,
@@ -302,7 +310,7 @@
             }
 
             try {
-                const { error } = await supabase
+                const { error } = await supabaseClient
                     .from('shopping_items')
                     .insert([{ text, completed: false }]);
 
@@ -320,7 +328,7 @@
 
         async function deleteItem(id) {
             try {
-                const { error } = await supabase
+                const { error } = await supabaseClient
                     .from('shopping_items')
                     .delete()
                     .eq('id', id);
@@ -340,7 +348,7 @@
             if (!item) return;
 
             try {
-                const { error } = await supabase
+                const { error } = await supabaseClient
                     .from('shopping_items')
                     .update({ completed: !item.completed })
                     .eq('id', id);
@@ -362,6 +370,7 @@
         }
 
         async function initializeApp() {
+            await initSupabase();
             await migrateLocalStorageToDatabase();
             items = await loadItems();
             renderList();
@@ -373,7 +382,9 @@
             }
         });
 
-        initializeApp();
+        window.addEventListener('load', () => {
+            initializeApp();
+        });
     </script>
 </body>
 </html>
